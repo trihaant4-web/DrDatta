@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#155e59">
+<title>DrDatta Clinic</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#172b2a;background:#f3f7f6}
+*{box-sizing:border-box}body{margin:0;padding:0 0 28px}.top{background:#155e59;color:white;padding:22px 18px 18px;border-radius:0 0 22px 22px}
+.top small{opacity:.85}.top h1{margin:4px 0;font-size:27px}.top p{margin:0;font-size:13px;opacity:.9}
+main{max-width:650px;margin:auto;padding:14px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+a.action,button{border:0;border-radius:13px;padding:13px 14px;font-weight:650;font-size:15px;text-decoration:none;text-align:center;cursor:pointer}
+.action{background:white;color:#155e59;box-shadow:0 2px 8px #153b3510}
+.card{background:white;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 12px #153b350c}
+h2{font-size:18px;margin:0 0 12px}label{display:block;font-size:13px;font-weight:650;margin:11px 0 5px}
+input,select,textarea{width:100%;border:1px solid #d4e1de;border-radius:10px;padding:12px;font:inherit;background:#fff;color:#172b2a}
+.primary{width:100%;background:#155e59;color:white;margin-top:14px}.muted{font-size:12px;color:#607471;line-height:1.45}
+.item{border:1px solid #e3ece9;border-radius:12px;padding:12px;margin:9px 0}
+.item strong{display:block}.item .meta{font-size:13px;color:#607471;margin:3px 0 9px}
+.item a{font-size:13px;color:#155e59;font-weight:650;margin-right:13px;text-decoration:none}
+.item button{font-size:12px;padding:7px 9px;background:#edf4f2;color:#31534e;margin-right:6px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}.empty{color:#71827f;text-align:center;padding:18px}
+#notice{display:none;background:#fff4d8;color:#73500a;padding:11px;border-radius:10px;font-size:13px;margin:10px 0}
+</style>
+</head>
+<body>
+<header class="top"><small>CLINIC APPOINTMENT BOOK</small><h1>DrDatta</h1><p>Simple • Offline • On this phone</p></header>
+<main>
+<div class="actions">
+<a class="action" href="tel:7382498786">📞 Call clinic</a>
+<a class="action" href="https://wa.me/917382498786" target="_blank" rel="noopener">💬 WhatsApp clinic</a>
+</div>
+<div id="notice"></div>
+<section class="card">
+<h2 id="formTitle">Add appointment</h2>
+<form id="booking">
+<input type="hidden" id="editId">
+<label>Patient name *</label><input id="name" required maxlength="80" placeholder="Enter patient name">
+<label>Mobile number *</label><input id="phone" required inputmode="tel" maxlength="15" placeholder="10-digit mobile number">
+<label>Appointment date *</label><input id="date" type="date" required>
+<label>Appointment time *</label><input id="time" type="time" required>
+<label>Reason (optional)</label><input id="reason" maxlength="120" placeholder="e.g. Consultation">
+<button class="primary" type="submit">Save appointment</button>
+</form>
+<p class="muted">This basic prototype saves entries in this browser on this phone. It does not sync to another device.</p>
+</section>
+<section class="card">
+<div class="row"><h2>Appointments</h2><span id="count" class="muted">0 saved</span></div>
+<label>Find patient</label><input id="search" placeholder="Search name or mobile number">
+<div id="list" class="empty">No appointments yet. Add the first one above.</div>
+</section>
+<section class="card">
+<h2>Backup and restore</h2>
+<p class="muted">Export a copy of your appointment list, or restore a previously exported JSON backup.</p>
+<div class="actions">
+<button type="button" class="action" id="export">⬇ Export backup</button>
+<label class="action" style="margin:0;cursor:pointer">⬆ Restore backup<input id="restore" type="file" accept="application/json" hidden></label>
+</div>
+<button type="button" class="action" id="clear" style="width:100%;color:#9b3434">Delete all appointments</button>
+</section>
+<p class="muted" style="padding:0 4px">Prototype notice: do not store real medical records or sensitive patient information in this version. It has no app lock, encryption, prescription module, or secure medical-file storage.</p>
+</main>
+<script>
+const KEY='drdatta_appointments_v1';
+const $=id=>document.getElementById(id);
+let entries=[];
+try{entries=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(entries))entries=[]}catch(e){entries=[]}
+const today=new Date();$('date').value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+function save(){localStorage.setItem(KEY,JSON.stringify(entries));render()}
+function msg(t){$('notice').textContent=t;$('notice').style.display='block';setTimeout(()=>$('notice').style.display='none',3500)}
+function render(){
+ const q=$('search').value.trim().toLowerCase();
+ const shown=entries.filter(x=>(x.name+' '+x.phone+' '+(x.reason||'')).toLowerCase().includes(q)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ $('count').textContent=entries.length+' saved';
+ $('list').className=shown.length?'':'empty';
+ $('list').innerHTML=shown.length?shown.map(x=>`<div class="item"><strong>${esc(x.name)}</strong><div class="meta">${esc(x.date)} · ${esc(x.time)} · ${esc(x.phone)}${x.reason?' · '+esc(x.reason):''}</div><a href="tel:${encodeURIComponent(x.phone)}">Call patient</a><a target="_blank" rel="noopener" href="https://wa.me/${digits(x.phone)}">WhatsApp</a><button data-edit="${x.id}">Edit</button><button data-done="${x.id}">Delete</button></div>`).join(''):'No matching appointments.';
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function digits(s){let d=String(s).replace(/\D/g,'');if(d.length===10)d='91'+d;return d}
+$('booking').addEventListener('submit',e=>{
+ e.preventDefault();
+ const id=$('editId').value||String(Date.now());
+ const item={id,name:$('name').value.trim(),phone:$('phone').value.trim(),date:$('date').value,time:$('time').value,reason:$('reason').value.trim()};
+ const i=entries.findIndex(x=>x.id===id);if(i>=0)entries[i]=item;else entries.push(item);
+ save();$('booking').reset();$('editId').value='';$('date').value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');$('formTitle').textContent='Add appointment';msg('Appointment saved on this phone.');
+});
+$('list').addEventListener('click',e=>{
+ const edit=e.target.dataset.edit,del=e.target.dataset.done;
+ if(edit){const x=entries.find(y=>y.id===edit);if(!x)return;$('editId').value=x.id;$('name').value=x.name;$('phone').value=x.phone;$('date').value=x.date;$('time').value=x.time;$('reason').value=x.reason||'';$('formTitle').textContent='Edit appointment';window.scrollTo({top:0,behavior:'smooth'})}
+ if(del&&confirm('Delete this appointment?')){entries=entries.filter(x=>x.id!==del);save();msg('Appointment deleted.')}
+});
+$('search').addEventListener('input',render);
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify({app:'DrDatta',version:1,exportedAt:new Date().toISOString(),appointments:entries},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='DrDatta-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data.appointments))throw Error();if(confirm('Replace current appointments with '+data.appointments.length+' backup entries?')){entries=data.appointments;save();msg('Backup restored.')}}catch(_){msg('That backup file could not be read.')}e.target.value=''};
+$('clear').onclick=()=>{if(confirm('Permanently delete all appointments from this browser?')){entries=[];save();msg('All appointments deleted.')}};
+render();
+</script>
+</body></html>
